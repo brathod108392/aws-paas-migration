@@ -1,0 +1,75 @@
+---
+# roles/log-rotation/tasks/main.yml
+# Manages logrotate config for nginx, php-fpm, and application logs
+
+- name: Install logrotate
+  package:
+    name: logrotate
+    state: present
+
+- name: Deploy nginx log rotation config
+  copy:
+    dest: /etc/logrotate.d/nginx-custom
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      /var/log/nginx/*.log {
+          daily
+          missingok
+          rotate 14
+          compress
+          delaycompress
+          notifempty
+          sharedscripts
+          postrotate
+              /bin/kill -USR1 $(cat /run/nginx.pid 2>/dev/null) 2>/dev/null || true
+          endscript
+      }
+
+- name: Deploy PHP-FPM log rotation config
+  copy:
+    dest: /etc/logrotate.d/php-fpm-custom
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      /var/log/php-fpm/*.log {
+          weekly
+          missingok
+          rotate 8
+          compress
+          delaycompress
+          notifempty
+          sharedscripts
+          postrotate
+              /bin/kill -USR1 $(cat /run/php-fpm/php-fpm.pid 2>/dev/null) 2>/dev/null || true
+          endscript
+      }
+
+- name: Deploy application log rotation config
+  copy:
+    dest: /etc/logrotate.d/app-logs
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      /var/www/*/storage/logs/*.log {
+          daily
+          missingok
+          rotate 7
+          compress
+          delaycompress
+          notifempty
+          su www-data www-data
+      }
+
+- name: Run logrotate manually to verify config
+  command: logrotate --debug /etc/logrotate.conf
+  changed_when: false
+  register: logrotate_debug
+
+- name: Show logrotate debug output
+  debug:
+    var: logrotate_debug.stdout_lines
+  when: ansible_verbosity >= 1

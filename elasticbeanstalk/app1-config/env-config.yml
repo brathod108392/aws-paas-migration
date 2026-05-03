@@ -1,0 +1,97 @@
+# elasticbeanstalk/app1-config/env-config.yml
+# Elastic Beanstalk environment configuration for Client A web application
+# Applied via: eb config put clienta-prod
+
+option_settings:
+  # --- Auto Scaling ---
+  aws:autoscaling:asg:
+    MinSize: "1"
+    MaxSize: "3"
+    Cooldown: "360"
+
+  aws:autoscaling:trigger:
+    MeasureName: CPUUtilization
+    Unit: Percent
+    LowerThreshold: "25"
+    UpperThreshold: "70"
+    LowerBreachScaleIncrement: "-1"
+    UpperBreachScaleIncrement: "1"
+    Period: "5"
+    BreachDuration: "2"
+    Statistic: Average
+
+  # --- Deployment Policy ---
+  aws:elasticbeanstalk:command:
+    DeploymentPolicy: Rolling
+    BatchSizeType: Percentage
+    BatchSize: "50"
+    HealthCheckSuccessThreshold: Ok
+    IgnoreHealthCheck: "false"
+    Timeout: "600"
+
+  # --- Load Balancer ---
+  aws:elasticbeanstalk:environment:
+    EnvironmentType: LoadBalanced
+    LoadBalancerType: application
+
+  aws:elbv2:loadbalancer:
+    IdleTimeout: "60"
+
+  aws:elbv2:listener:443:
+    ListenerEnabled: "true"
+    Protocol: HTTPS
+    SSLCertificateArns: "arn:aws:acm:ap-south-1:ACCOUNT_ID:certificate/CERT_ID"
+
+  aws:elbv2:listener:80:
+    ListenerEnabled: "true"
+    Protocol: HTTP
+    # Redirect HTTP → HTTPS via .ebextensions
+
+  # --- Instance ---
+  aws:ec2:instances:
+    InstanceTypes: t3.small
+    EnableSpot: "false"
+
+  aws:autoscaling:launchconfiguration:
+    IamInstanceProfile: aws-elasticbeanstalk-ec2-role
+    SecurityGroups: sg-XXXXXXXX  # allow RDS and ElastiCache SG
+
+  # --- Platform ---
+  aws:elasticbeanstalk:environment:process:default:
+    HealthCheckPath: /health
+    MatcherHTTPCode: "200"
+    Port: "80"
+    Protocol: HTTP
+
+  # --- Environment Variables ---
+  aws:elasticbeanstalk:application:environment:
+    APP_ENV: production
+    DB_HOST: agency-rds.xxxxxxxxx.ap-south-1.rds.amazonaws.com
+    DB_PORT: "3306"
+    DB_NAME: clienta_db
+    REDIS_HOST: agency-redis.xxxxxx.0001.apse1.cache.amazonaws.com
+    REDIS_PORT: "6379"
+    S3_BUCKET: agency-static-assets
+    CDN_URL: https://dxxxxxxxxxx.cloudfront.net
+    # Sensitive values (DB_USER, DB_PASS, APP_KEY) stored in Parameter Store
+    # retrieved at runtime via .ebextensions/paramstore.config
+
+  # --- CloudWatch Logs ---
+  aws:elasticbeanstalk:cloudwatch:logs:
+    StreamLogs: "true"
+    DeleteOnTerminate: "false"
+    RetentionInDays: "30"
+
+  aws:elasticbeanstalk:cloudwatch:logs:health:
+    HealthStreamingEnabled: "true"
+    RetentionInDays: "7"
+    DeleteOnTerminate: "false"
+
+  # --- Managed Platform Updates ---
+  aws:elasticbeanstalk:managedactions:
+    ManagedActionsEnabled: "true"
+    PreferredStartTime: "Sun:01:00"
+
+  aws:elasticbeanstalk:managedactions:platformupdate:
+    UpdateLevel: minor
+    InstanceRefreshEnabled: "true"

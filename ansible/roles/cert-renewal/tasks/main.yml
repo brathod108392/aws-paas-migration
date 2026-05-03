@@ -1,0 +1,48 @@
+---
+# roles/cert-renewal/tasks/main.yml
+# Renews Let's Encrypt certificates via Certbot
+# Cron: 0 3 1 * * (1st of every month at 3am)
+
+- name: Ensure certbot is installed
+  package:
+    name: certbot
+    state: present
+
+- name: Check certificate expiry dates
+  command: certbot certificates
+  register: cert_status
+  changed_when: false
+  become: true
+
+- name: Show certificate status
+  debug:
+    var: cert_status.stdout_lines
+  when: ansible_verbosity >= 1
+
+- name: Attempt certificate renewal (dry run first)
+  command: certbot renew --dry-run --non-interactive
+  register: dry_run_result
+  changed_when: false
+  become: true
+
+- name: Fail if dry run failed
+  fail:
+    msg: "Certbot dry run failed. Aborting renewal.\n{{ dry_run_result.stderr }}"
+  when: dry_run_result.rc != 0
+
+- name: Renew certificates
+  command: >
+    certbot renew
+    --non-interactive
+    --agree-tos
+    --quiet
+    --deploy-hook "systemctl reload nginx"
+  register: renewal_result
+  become: true
+  changed_when: "'Congratulations' in renewal_result.stdout or 'renewed' in renewal_result.stdout"
+
+- name: Log renewal outcome
+  lineinfile:
+    path: /var/log/certbot-ansible.log
+    line: "{{ ansible_date_time.iso8601 }} | {{ inventory_hostname }} | {{ renewal_result.stdout | default('No certs due for renewal') }}"
+    create: true

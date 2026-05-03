@@ -1,0 +1,134 @@
+{
+  "Comment": "Agency infrastructure overview dashboard. Covers Elastic Beanstalk environments, RDS, ElastiCache, and ALB metrics.",
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "# Agency Infrastructure — Production Dashboard\nLast updated by Terraform/manual sync. Alarms route to SNS → Slack `#aws-alerts`."
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 1,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "RDS — CPU Utilization",
+        "metrics": [
+          ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", "agency-mysql-prod", { "stat": "Average", "period": 300 }]
+        ],
+        "view": "timeSeries",
+        "region": "ap-south-1",
+        "yAxis": { "left": { "min": 0, "max": 100 } },
+        "annotations": {
+          "horizontal": [{ "label": "Alarm threshold", "value": 80, "color": "#ff6961" }]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 1,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "RDS — Database Connections",
+        "metrics": [
+          ["AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", "agency-mysql-prod", { "stat": "Maximum", "period": 60 }]
+        ],
+        "view": "timeSeries",
+        "region": "ap-south-1",
+        "annotations": {
+          "horizontal": [{ "label": "Alarm threshold", "value": 150, "color": "#ff6961" }]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 1,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "RDS — Free Storage Space (GB)",
+        "metrics": [
+          ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", "agency-mysql-prod", { "stat": "Minimum", "period": 300, "id": "m1" }]
+        ],
+        "view": "timeSeries",
+        "region": "ap-south-1",
+        "yAxis": { "left": { "min": 0 } }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 7,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "ElastiCache Redis — Cache Hit Rate",
+        "metrics": [
+          ["AWS/ElastiCache", "CacheHits", "CacheClusterId", "agency-redis", { "stat": "Sum", "period": 300, "id": "hits" }],
+          ["AWS/ElastiCache", "CacheMisses", "CacheClusterId", "agency-redis", { "stat": "Sum", "period": 300, "id": "misses" }],
+          [{ "expression": "hits / (hits + misses) * 100", "label": "Hit Rate %", "id": "hitrate" }]
+        ],
+        "view": "timeSeries",
+        "region": "ap-south-1",
+        "yAxis": { "left": { "min": 0, "max": 100 } }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 7,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "ElastiCache Redis — Memory Usage",
+        "metrics": [
+          ["AWS/ElastiCache", "BytesUsedForCache", "CacheClusterId", "agency-redis", { "stat": "Maximum", "period": 300 }]
+        ],
+        "view": "timeSeries",
+        "region": "ap-south-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 13,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "title": "ALB — Request Count & 5xx Errors (all environments)",
+        "metrics": [
+          ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "app/agency-alb/xxxxxxxxxxxx", { "stat": "Sum", "period": 60, "label": "Total Requests" }],
+          ["AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", "LoadBalancer", "app/agency-alb/xxxxxxxxxxxx", { "stat": "Sum", "period": 60, "color": "#ff6961", "label": "5xx Errors" }]
+        ],
+        "view": "timeSeries",
+        "region": "ap-south-1"
+      }
+    },
+    {
+      "type": "alarm",
+      "x": 0,
+      "y": 19,
+      "width": 24,
+      "height": 4,
+      "properties": {
+        "title": "Active Alarms",
+        "alarms": [
+          "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:rds-high-cpu",
+          "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:rds-connection-spike",
+          "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:rds-low-storage",
+          "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:elasticache-high-memory",
+          "arn:aws:cloudwatch:ap-south-1:ACCOUNT_ID:alarm:alb-5xx-rate"
+        ]
+      }
+    }
+  ]
+}

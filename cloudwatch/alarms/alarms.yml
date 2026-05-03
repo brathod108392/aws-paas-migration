@@ -1,0 +1,103 @@
+# cloudwatch/alarms/alarms.yml
+# CloudWatch alarm definitions — deployed via AWS CLI or Terraform
+# SNS topic: arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+
+alarms:
+
+  rds_high_cpu:
+    alarm_name: rds-high-cpu
+    alarm_description: "RDS CPU utilization above 80% for 10 minutes"
+    namespace: AWS/RDS
+    metric_name: CPUUtilization
+    dimensions:
+      DBInstanceIdentifier: agency-mysql-prod
+    statistic: Average
+    period: 300
+    evaluation_periods: 2
+    threshold: 80
+    comparison_operator: GreaterThanThreshold
+    treat_missing_data: notBreaching
+    alarm_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+    ok_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+
+  rds_connection_spike:
+    alarm_name: rds-connection-spike
+    alarm_description: "RDS connection count exceeded 150 — potential connection leak or traffic spike"
+    namespace: AWS/RDS
+    metric_name: DatabaseConnections
+    dimensions:
+      DBInstanceIdentifier: agency-mysql-prod
+    statistic: Maximum
+    period: 60        # 1-minute granularity — this alarm detected the spike within 4 min
+    evaluation_periods: 3
+    threshold: 150
+    comparison_operator: GreaterThanThreshold
+    treat_missing_data: notBreaching
+    alarm_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+
+  rds_low_storage:
+    alarm_name: rds-low-storage
+    alarm_description: "RDS free storage below 5 GB"
+    namespace: AWS/RDS
+    metric_name: FreeStorageSpace
+    dimensions:
+      DBInstanceIdentifier: agency-mysql-prod
+    statistic: Minimum
+    period: 300
+    evaluation_periods: 1
+    threshold: 5368709120  # 5 GB in bytes
+    comparison_operator: LessThanThreshold
+    treat_missing_data: breaching
+    alarm_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+
+  elasticache_high_memory:
+    alarm_name: elasticache-high-memory
+    alarm_description: "ElastiCache Redis memory above 80% of node capacity"
+    namespace: AWS/ElastiCache
+    metric_name: DatabaseMemoryUsagePercentage
+    dimensions:
+      CacheClusterId: agency-redis
+    statistic: Maximum
+    period: 300
+    evaluation_periods: 2
+    threshold: 80
+    comparison_operator: GreaterThanThreshold
+    treat_missing_data: notBreaching
+    alarm_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+
+  alb_5xx_rate:
+    alarm_name: alb-5xx-rate
+    alarm_description: "ALB 5xx error rate above 5% over 5 minutes — possible app or DB issue"
+    namespace: AWS/ApplicationELB
+    metric_name: HTTPCode_Target_5XX_Count
+    dimensions:
+      LoadBalancer: app/agency-alb/xxxxxxxxxxxx
+    statistic: Sum
+    period: 300
+    evaluation_periods: 1
+    threshold: 50
+    comparison_operator: GreaterThanThreshold
+    treat_missing_data: notBreaching
+    alarm_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack
+
+  eb_env_health:
+    alarm_name: eb-environment-degraded
+    alarm_description: "Elastic Beanstalk environment health is Degraded or Severe"
+    namespace: AWS/ElasticBeanstalk
+    metric_name: EnvironmentHealth
+    dimensions:
+      EnvironmentName: clienta-prod
+    statistic: Maximum
+    period: 60
+    evaluation_periods: 2
+    threshold: 20   # 0=Green, 5=Yellow, 10=Warn, 15=Degraded, 20=Severe, 25=Error
+    comparison_operator: GreaterThanOrEqualToThreshold
+    treat_missing_data: breaching
+    alarm_actions:
+      - arn:aws:sns:ap-south-1:ACCOUNT_ID:agency-alerts-slack

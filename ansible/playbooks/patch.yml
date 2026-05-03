@@ -1,0 +1,52 @@
+---
+# playbooks/patch.yml
+# Applies security patches to remaining EC2 instances
+# Runs weekly via cron: 0 2 * * 0 (Sunday 2am)
+# Usage: ansible-playbook -i inventory/hosts.ini playbooks/patch.yml
+
+- name: Apply OS security patches
+  hosts: ec2_remaining
+  become: true
+  serial: 1  # patch one host at a time to avoid simultaneous downtime
+  vars:
+    reboot_timeout: 300
+    notify_slack: true
+
+  pre_tasks:
+    - name: Record pre-patch uptime
+      command: uptime
+      register: pre_uptime
+      changed_when: false
+
+    - name: Check disk space before patching
+      shell: df -h / | awk 'NR==2 {print $5}' | sed 's/%//'
+      register: disk_usage
+      changed_when: false
+
+    - name: Fail if disk usage above 85%
+      fail:
+        msg: "Disk usage is {{ disk_usage.stdout }}% — aborting patch to avoid filling disk during update"
+      when: disk_usage.stdout | int > 85
+
+  roles:
+    - patching
+
+  post_tasks:
+    - name: Verify services are running after patch
+      service:
+        name: "{{ item }}"
+        state: started
+      loop:
+        - nginx
+        - php-fpm
+
+    - name: Record post-patch kernel version
+      command: uname -r
+      register: kernel_version
+      changed_when: false
+
+    - name: Log patch completion
+      lineinfile:
+        path: /var/log/ansible-patch.log
+        line: "{{ ansible_date_time.iso8601 }} | Patched {{ inventory_hostname }} | Kernel: {{ kernel_version.stdout }}"
+        create: true

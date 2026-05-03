@@ -1,0 +1,39 @@
+# Secrets & credentials — never commit these
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+ansible/vault_pass.txt
+ansible/**/*vault*
+
+# AWS CLI
+.aws/
+
+# EB CLI
+.elasticbeanstalk/
+!.elasticbeanstalk/config.yml
+
+# Terraform state (if used)
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Logs
+*.log

@@ -1,0 +1,13 @@
+---
+# playbooks/maintenance.yml
+# Runs log rotation config deployment and cert renewal across managed hosts
+# Cron: 0 3 1 * * ansible-playbook -i inventory/hosts.ini playbooks/maintenance.yml
+
+- name: Configure log rotation and renew SSL certificates
+  hosts: managed
+  become: true
+  gather_facts: true
+
+  roles:
+    - log-rotation
+    - cert-renewal
